@@ -1,0 +1,37 @@
+[project]
+name = "eco"
+version = "0.1.0"
+description = "Live subtitles, interpreting and AI meeting notes for any call or stream (OpenAI-compatible backends)."
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+  "numpy>=1.26",
+  "httpx>=0.27",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "soundfile>=0.12",
+  "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+audio = ["sounddevice>=0.4"]          # live capture / playback (needs PortAudio)
+local = ["faster-whisper>=1.0"]       # on-device speech recognition
+docx = ["python-docx>=1.1"]
+hotkey = ["pynput>=1.7"]              # push-to-talk interpreting
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+eco = "eco.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["eco*"]
+
+[tool.setuptools.package-data]
+eco = ["web/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

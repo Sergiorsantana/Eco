@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eco</title>
+<style>
+:root{--bg:#f4f3ef;--panel:#fffdf8;--ink:#1d1c1a;--muted:#77736b;--line:#e4e0d6;--accent:#0f766e;--accent-ink:#fff;--warn:#b45309;--hl:#fef3c7;--me:#ede9fe}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--panel:#1d1c1a;--ink:#ecebe6;--muted:#9a968c;--line:#2e2c28;--accent:#2dd4bf;--accent-ink:#04211e;--warn:#f59e0b;--hl:#3a2f12;--me:#2a2340}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:-.02em;font-size:18px;margin-right:6px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.on{background:#ef4444;box-shadow:0 0 0 4px #ef444433;animation:p 1.4s infinite}
+@keyframes p{50%{box-shadow:0 0 0 7px #ef444411}}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text],input[type=password]{border:1px solid var(--line);background:var(--panel);padding:6px 8px;border-radius:8px}
+.spacer{flex:1}
+a{text-decoration:none;color:inherit}
+.meter{width:70px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);min-height:0}
+section{min-height:0;overflow:auto;padding:16px 20px}
+#subs{border-right:1px solid var(--line)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700}
+.line{padding:8px 10px;border-radius:10px;margin-bottom:4px;transition:background .3s}
+.line .meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.line .meta b{color:var(--ink);font-weight:600;margin-left:6px}
+.line .orig{color:var(--muted)}
+.line .tr{font-size:18px;font-weight:500}
+.line .tr.pending::after{content:"…";color:var(--muted)}
+.line.hl{background:var(--hl)}
+.line.me{background:var(--me)}
+.empty{color:var(--muted);padding:40px 0;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card ul,.card ol{margin:4px 0;padding-left:20px}
+.card li{cursor:pointer}
+.card li:hover{text-decoration:underline dotted}
+.owner{color:var(--accent);font-weight:600}
+.fish{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.fish button{text-align:left;padding:8px}
+.fish b{display:block;font-size:13px}
+.fish span{font-size:12px;color:var(--muted)}
+.badge{font-size:11px;color:var(--warn);font-weight:600;margin-left:6px}
+#ptt{user-select:none;touch-action:none}
+#ptt.rec{background:#ef4444;color:#fff;border-color:transparent}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);width:min(520px,92vw)}
+dialog label{display:block;margin:8px 0 2px;font-size:13px;color:var(--muted)}
+dialog input,dialog select{width:100%}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:800px){main{grid-template-columns:1fr}#subs{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot" id="dot"></span>Eco</div>
+  <button class="primary" id="demo">Play sample meeting</button>
+  <select id="device" title="Audio source"><option value="">Default input</option></select>
+  <button id="listen">Listen</button>
+  <button id="stop" disabled>Stop</button>
+  <div class="meter" title="Input level"><i id="lvl"></i></div>
+  <label><button id="importBtn" type="button">Import recording</button><input type="file" id="file" accept="audio/*,video/*" hidden></label>
+  <div class="spacer"></div>
+  <button id="ptt" title="Hold and talk: they hear your words translated">Hold to talk</button>
+  <button id="history">History</button>
+  <button id="settingsBtn">Settings</button>
+</header>
+<main>
+  <section id="subs"><h2>Live subtitles <span id="keyWarn" class="badge" hidden>no AI key: sample meeting uses pre-written output</span></h2><div id="lines"><p class="empty">Play the sample meeting, or pick a loopback device (BlackHole, Stereo Mix, “Monitor of …”) and press Listen.</p></div></section>
+  <section id="notes"><h2>Live notes <span id="notesState" class="badge"></span></h2><div id="notesBody"><p class="empty">Notes appear as the meeting runs.</p></div></section>
+</main>
+
+<dialog id="settings"><form method="dialog" id="settingsForm">
+  <h3 style="margin-top:0">AI service</h3>
+  <label>Base URL (any OpenAI-compatible service)</label><input type="text" name="base_url">
+  <label>API key (stored only on this device)</label><input type="password" name="api_key" autocomplete="off">
+  <label>Chat model (translation + notes)</label><input type="text" name="chat_model">
+  <label>Speech recognition model</label><input type="text" name="asr_model">
+  <label>Recognition backend</label><select name="asr_backend"><option value="api">AI service</option><option value="local">On this computer (faster-whisper)</option></select>
+  <label>Subtitles in</label><input type="text" name="target_language">
+  <label>When I talk, they hear</label><input type="text" name="speaker_language">
+  <label>Glossary (comma-separated names and terms)</label><input type="text" name="glossary">
+  <div class="row"><button value="cancel">Cancel</button><button class="primary" id="save" value="save">Save</button></div>
+</form></dialog>
+
+<dialog id="hist"><h3 style="margin-top:0">Meeting records</h3><div id="histList"></div><div class="row"><button onclick="hist.close()">Close</button></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = t => { t = Math.max(0, Math.floor(t)); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
+let lines = new Map(), lastSession = null;
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3500); }
+
+function setRunning(on){
+  $("#dot").classList.toggle("on", on);
+  $("#stop").disabled = !on; $("#demo").disabled = on; $("#listen").disabled = on; $("#importBtn").disabled = on;
+}
+
+function renderLine(l){
+  let el = document.getElementById("l"+l.id);
+  if(!el){
+    if(!lines.size) $("#lines").innerHTML = "";
+    el = document.createElement("div"); el.className = "line"; el.id = "l"+l.id;
+    $("#lines").appendChild(el);
+  }
+  lines.set(l.id, l);
+  el.innerHTML = `<div class="meta">${fmt(l.start)}${l.speaker?`<b>${esc(l.speaker)}</b>`:""}</div>
+    <div class="orig">${esc(l.text)}</div><div class="tr ${l.translation?"":"pending"}">${esc(l.translation)}</div>`;
+  const box = $("#subs"); if(box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
+}
+
+function cite(ids){ return `data-ids="${(ids||[]).join(",")}"`; }
+function renderNotes(n, final){
+  $("#notesState").textContent = final ? "" : "updating";
+  const parts = [];
+  if(n.summary) parts.push(`<div class="card"><h2>Summary</h2>${esc(n.summary)}</div>`);
+  if(n.decisions?.length) parts.push(`<div class="card"><h2>Decisions</h2><ol>${n.decisions.map(d=>`<li ${cite(d.line_ids)}>${esc(d.text)}</li>`).join("")}</ol></div>`);
+  if(n.todos?.length) parts.push(`<div class="card"><h2>To-dos</h2><ul>${n.todos.map(t=>`<li ${cite(t.line_ids)}>${esc(t.task)} ${t.owner?`<span class="owner">${esc(t.owner)}</span>`:""}</li>`).join("")}</ul></div>`);
+  if(n.fishbone?.length) parts.push(`<div class="card"><h2>${esc(n.fishbone_question||"Causes")}</h2><div class="fish">${n.fishbone.map(b=>`<button ${cite(b.line_ids)}><b>${esc(b.cause)}</b><span>${esc(b.detail)}</span></button>`).join("")}</div></div>`);
+  if(n.topics?.length) parts.push(`<div class="card"><h2>Topics</h2>${n.topics.map(esc).join(" · ")}</div>`);
+  $("#notesBody").innerHTML = parts.join("") || `<p class="empty">No notes yet.</p>`;
+}
+
+// point at a note → highlight the lines it came from
+$("#notesBody").addEventListener("click", e => {
+  const el = e.target.closest("[data-ids]"); if(!el) return;
+  document.querySelectorAll(".line.hl").forEach(x=>x.classList.remove("hl"));
+  const ids = el.dataset.ids.split(",").filter(Boolean);
+  ids.forEach(id => document.getElementById("l"+id)?.classList.add("hl"));
+  if(ids[0]) document.getElementById("l"+ids[0])?.scrollIntoView({behavior:"smooth", block:"center"});
+});
+
+function connect(){
+  const ws = new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  ws.onmessage = ev => {
+    const e = JSON.parse(ev.data);
+    if(e.type==="line") renderLine(e.line);
+    else if(e.type==="translation"){ const l=lines.get(e.id); if(l){ l.translation=e.translation; renderLine(l);} }
+    else if(e.type==="notes") renderNotes(e.notes, e.final);
+    else if(e.type==="level") $("#lvl").style.width = Math.min(100, e.rms*600)+"%";
+    else if(e.type==="status"){ if(e.state==="listening") setRunning(true); if(e.state==="stopped") setRunning(false); if(e.state==="error") toast(e.message); }
+    else if(e.type==="saved"){ lastSession=e.id; setRunning(false); $("#lvl").style.width="0"; toast("Meeting saved · open History to export"); }
+    else if(e.type==="spoken"){ const el=document.createElement("div"); el.className="line me";
+      el.innerHTML=`<div class="meta">You</div><div class="orig">${esc(e.text)}</div><div class="tr">${esc(e.translation)}</div>`; $("#lines").appendChild(el); }
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  if(!r.ok){ let m=r.statusText; try{ m=(await r.json()).detail||m }catch{} throw new Error(m); }
+  return r.json();
+}
+function reset(){ lines.clear(); $("#lines").innerHTML=""; $("#notesBody").innerHTML=`<p class="empty">Notes appear as the meeting runs.</p>`; }
+async function start(source){
+  reset();
+  try{ await api("/api/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source, device:$("#device").value||null})}); setRunning(true); }
+  catch(e){ toast(e.message); }
+}
+$("#demo").onclick = () => start("demo");
+$("#listen").onclick = () => start("device");
+$("#stop").onclick = () => api("/api/stop",{method:"POST"});
+$("#importBtn").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return; reset();
+  const fd = new FormData(); fd.append("file", f);
+  try{ await api("/api/import",{method:"POST",body:fd}); setRunning(true); toast("Transcribing "+f.name); }catch(err){ toast(err.message); }
+  e.target.value="";
+};
+
+// hold-to-talk interpreting from the browser microphone
+let rec, chunks=[];
+async function pttDown(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    rec = new MediaRecorder(stream); chunks=[];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t=>t.stop());
+      const fd = new FormData(); fd.append("file", new Blob(chunks,{type:rec.mimeType}), "talk.webm");
+      try{ const r = await api("/api/interpret",{method:"POST",body:fd});
+        if(r.audio) new Audio("data:audio/wav;base64,"+r.audio).play(); else toast("Didn't catch that"); }
+      catch(e){ toast(e.message); }
+    };
+    rec.start(); $("#ptt").classList.add("rec"); $("#ptt").textContent="Listening…";
+  }catch(e){ toast("Microphone: "+e.message); }
+}
+function pttUp(){ if(rec && rec.state==="recording"){ rec.stop(); } $("#ptt").classList.remove("rec"); $("#ptt").textContent="Hold to talk"; }
+$("#ptt").addEventListener("pointerdown", pttDown);
+["pointerup","pointerleave"].forEach(ev=>$("#ptt").addEventListener(ev, pttUp));
+addEventListener("keydown", e => { if(e.code==="AltRight" && !e.repeat){ e.preventDefault(); pttDown(); } });
+addEventListener("keyup", e => { if(e.code==="AltRight"){ e.preventDefault(); pttUp(); } });
+
+// settings
+$("#settingsBtn").onclick = async () => {
+  const s = await api("/api/settings"), f = $("#settingsForm");
+  for(const el of f.elements){ if(el.name && el.name in s) el.value = Array.isArray(s[el.name]) ? s[el.name].join(", ") : s[el.name]; }
+  $("#settings").showModal();
+};
+$("#save").onclick = async e => {
+  e.preventDefault(); const f=$("#settingsForm"), body={};
+  for(const el of f.elements){ if(el.name) body[el.name] = el.name==="glossary" ? el.value.split(",").map(x=>x.trim()).filter(Boolean) : el.value; }
+  await api("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  $("#settings").close(); toast("Saved"); init();
+};
+
+// history
+const hist = $("#hist");
+$("#history").onclick = async () => {
+  const list = await api("/api/sessions");
+  $("#histList").innerHTML = list.length ? list.map(s=>`<div class="card"><b>${esc(s.title)}</b> <span class="badge" style="color:var(--muted)">${new Date(s.created*1000).toLocaleString()} · ${s.lines} lines</span><br>
+    <button data-open="${s.id}">Open</button> <a href="/api/sessions/${s.id}/export?fmt=md"><button>Markdown</button></a>
+    <a href="/api/sessions/${s.id}/export?fmt=srt"><button>SRT</button></a> <a href="/api/sessions/${s.id}/export?fmt=docx"><button>Word</button></a></div>`).join("")
+    : `<p class="empty">No meetings yet.</p>`;
+  hist.showModal();
+};
+$("#histList").addEventListener("click", async e => {
+  const id = e.target.dataset.open; if(!id) return;
+  const s = await api("/api/sessions/"+id); reset(); s.lines.forEach(renderLine); renderNotes(s.notes, true); hist.close();
+});
+
+async function init(){
+  const st = await api("/api/state");
+  $("#keyWarn").hidden = st.has_key; setRunning(st.running);
+  if(st.session){ st.session.lines.forEach(renderLine); if(st.session.notes.summary) renderNotes(st.session.notes, !st.running); }
+  try{ const ds = await api("/api/devices");
+    $("#device").innerHTML = `<option value="">Default input</option>` + ds.filter(d=>d.inputs>0).map(d=>`<option value="${d.index}">${d.loopback?"🔊 ":""}${esc(d.name)}</option>`).join("");
+  }catch{ $("#device").innerHTML = `<option value="">No audio devices (install PortAudio)</option>`; $("#listen").disabled = true; }
+}
+connect(); init();
+</script>
+</body>
+</html>
